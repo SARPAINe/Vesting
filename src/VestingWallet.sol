@@ -3,7 +3,6 @@ pragma solidity 0.8.30;
 
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import {Address} from "@openzeppelin/contracts/utils/Address.sol";
 import {Context} from "@openzeppelin/contracts/utils/Context.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 
@@ -31,22 +30,28 @@ import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
  * at 50% of the vesting period, the beneficiary can withdraw 50 A as ERC20 and 25 A as native currency (totaling 75 A).
  * Consider disabling one of the withdrawal methods.
  */
-contract VestingWallet is Context, Ownable {
-    event EtherReleased(uint256 amount);
+abstract contract VestingWallet is Context, Ownable {
     event ERC20Released(address indexed token, uint256 amount);
 
     uint256 private _released;
-    mapping(address token => uint256) private _erc20Released;
+    uint256 private _erc20Released;
     uint64 private immutable _start;
     uint64 private immutable _duration;
+    address private tokenAddress;
 
     /**
      * @dev Sets the beneficiary (owner), the start timestamp and the vesting duration (in seconds) of the vesting
      * wallet.
      */
-    constructor(address beneficiary, uint64 startTimestamp, uint64 durationSeconds) payable Ownable(beneficiary) {
+    constructor(
+        address beneficiary,
+        uint64 startTimestamp,
+        uint64 durationSeconds,
+        address _tokenAddress
+    ) payable Ownable(beneficiary) {
         _start = startTimestamp;
         _duration = durationSeconds;
+        tokenAddress = _tokenAddress;
     }
 
     /**
@@ -73,16 +78,15 @@ contract VestingWallet is Context, Ownable {
     /**
      * @dev Amount of token already released
      */
-    function released(address token) public view virtual returns (uint256) {
-        return _erc20Released[token];
+    function released() public view virtual returns (uint256) {
+        return _erc20Released;
     }
 
     /**
-     * @dev Getter for the amount of releasable `token` tokens. `token` should be the address of an
-     * {IERC20} contract.
+     * @dev Getter for the amount of releasable tokens.
      */
-    function releasable(address token) public view virtual returns (uint256) {
-        return vestedAmount(token, uint64(block.timestamp)) - released(token);
+    function releasable() public view virtual returns (uint256) {
+        return vestedAmount(uint64(block.timestamp)) - released();
     }
 
     /**
@@ -90,31 +94,40 @@ contract VestingWallet is Context, Ownable {
      *
      * Emits a {ERC20Released} event.
      */
-    function release(address token) public virtual {
-        uint256 amount = releasable(token);
-        _erc20Released[token] += amount;
-        emit ERC20Released(token, amount);
-        SafeERC20.safeTransfer(IERC20(token), owner(), amount);
+    function release() public virtual {
+        uint256 amount = releasable();
+        _erc20Released += amount;
+        emit ERC20Released(tokenAddress, amount);
+        SafeERC20.safeTransfer(IERC20(tokenAddress), owner(), amount);
     }
 
     /**
      * @dev Calculates the amount of tokens that has already vested. Default implementation is a linear vesting curve.
      */
-    function vestedAmount(address token, uint64 timestamp) public view virtual returns (uint256) {
-        return _vestingSchedule(IERC20(token).balanceOf(address(this)) + released(token), timestamp);
+    function vestedAmount(
+        uint64 timestamp
+    ) public view virtual returns (uint256) {
+        return
+            _vestingSchedule(
+                IERC20(tokenAddress).balanceOf(address(this)) + released(),
+                timestamp
+            );
     }
 
     /**
      * @dev Virtual implementation of the vesting formula. This returns the amount vested, as a function of time, for
      * an asset given its total historical allocation.
      */
-    function _vestingSchedule(uint256 totalAllocation, uint64 timestamp) internal view virtual returns (uint256) {
+    function _vestingSchedule(
+        uint256 _totalAllocation,
+        uint64 timestamp
+    ) internal view virtual returns (uint256) {
         if (timestamp < start()) {
             return 0;
         } else if (timestamp >= end()) {
-            return totalAllocation;
+            return _totalAllocation;
         } else {
-            return (totalAllocation * (timestamp - start())) / duration();
+            return (_totalAllocation * (timestamp - start())) / duration();
         }
     }
 }
