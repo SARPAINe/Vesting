@@ -1,39 +1,36 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
-import {VestingWalletCliff} from "./VestingWalletCliff.sol";
-import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
+import {VestingWallet} from "./VestingWallet.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
-contract TeamVestingWallet is VestingWalletCliff {
-    using SafeCast for uint256;
-    using SafeCast for uint64;
+contract TeamVestingWallet is VestingWallet {
     // Constants for the vesting schedule
     // CLIFF_SECONDS must be less than DURATION_SECONDS
     uint64 constant CLIFF_SECONDS = 12 * 30 days;
     uint64 constant DURATION_SECONDS = 24 * 30 days;
 
-    address immutable i_tokenAddress;
-    IERC20 private token;
+    uint64 private immutable i_cliff;
+    IERC20 private immutable i_token;
 
     constructor(
         address beneficiary,
         uint64 startTimestamp, // e.g. block.timestamp
         address _tokenAddress
     )
-        VestingWalletCliff(
+        VestingWallet(
             beneficiary,
             startTimestamp,
             DURATION_SECONDS,
-            CLIFF_SECONDS,
             _tokenAddress
-        ) // cliff = 12 months
+        )
     {
-        token = IERC20(_tokenAddress);
+        i_cliff = start() + CLIFF_SECONDS;
+        i_token = IERC20(_tokenAddress);
     }
 
     function tokenAddress() public view returns (address) {
-        return address(token);
+        return address(i_token);
     }
 
     /**
@@ -41,22 +38,34 @@ contract TeamVestingWallet is VestingWalletCliff {
      * amount of tokens that can be released.
      */
     function totalAllocation() public view returns (uint256) {
-        return released() + token.balanceOf(address(this));
+        return released() + i_token.balanceOf(address(this));
     }
 
     /**
      * @dev Getter for the end timestamp.
      */
-    function end() public view override returns (uint256) {
+    function end() public view override returns (uint64) {
         return cliff() + duration();
     }
 
+    /**
+     * @dev Getter for the cliff timestamp.
+     */
+    function cliff() public view returns (uint64) {
+        return i_cliff;
+    }
+
+    /**
+     * @dev Getter for the amount of vested tokens at a given timestamp.
+     * @param timestamp The timestamp to check the vested amount for.
+     * @param _totalAllocation The total allocation of the vesting wallet.
+     */
     function _vestingSchedule(
         uint256 _totalAllocation,
         uint64 timestamp
     ) internal view override returns (uint256) {
-        uint64 _cliff = cliff().toUint64();
-        uint64 _end = end().toUint64();
+        uint64 _cliff = cliff();
+        uint64 _end = end();
 
         if (timestamp < _cliff) {
             return 0;

@@ -16,3 +16,6 @@ docs/
 # Test coverage
 coverage-report/
 lcov.info
+
+# Virtual environment
+venv/
