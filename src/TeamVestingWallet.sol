@@ -7,25 +7,19 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 contract TeamVestingWallet is VestingWallet {
     // Constants for the vesting schedule
     // CLIFF_SECONDS must be less than DURATION_SECONDS
-    uint64 constant CLIFF_SECONDS = 12 * 30 days;
-    uint64 constant DURATION_SECONDS = 24 * 30 days;
+    uint64 immutable i_cliff;
+    uint64 immutable i_duration;
 
-    uint64 private immutable i_cliff;
     IERC20 private immutable i_token;
 
     constructor(
         address beneficiary,
         uint64 startTimestamp, // e.g. block.timestamp
+        uint64 _cliff, // e.g. 24 * 30 days
+        uint64 _duration,
         address _tokenAddress
-    )
-        VestingWallet(
-            beneficiary,
-            startTimestamp,
-            DURATION_SECONDS,
-            _tokenAddress
-        )
-    {
-        i_cliff = start() + CLIFF_SECONDS;
+    ) VestingWallet(beneficiary, startTimestamp, _duration, _tokenAddress) {
+        i_cliff = start() + _cliff;
         i_token = IERC20(_tokenAddress);
     }
 

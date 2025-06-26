@@ -72,8 +72,7 @@ abstract contract VestingWallet is Context, Ownable {
      *
      * Emits a {ERC20Released} event.
      */
-    function release() public virtual {
-        uint256 amount = releasable();
+    function release(uint256 amount) internal {
         _erc20Released += amount;
         emit ERC20Released(i_tokenAddress, amount);
         SafeERC20.safeTransfer(IERC20(i_tokenAddress), owner(), amount);
