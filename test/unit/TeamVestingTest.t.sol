@@ -8,12 +8,11 @@ import {HelperConfig} from "../../script/HelperConfig.s.sol";
 import {console} from "forge-std/console.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {VestingWallet} from "../../src/VestingWallet.sol";
-import {ChainlinkTeamVesting} from "../../src/ChainlinkTeamVesting.sol";
 
 contract TeamVestingTest is Test {
     event ERC20Released(address indexed token, uint256 amount);
 
-    ChainlinkTeamVesting vesting;
+    TeamVestingWallet vesting;
     HelperConfig.NetworkConfig config;
     IERC20 token;
 
@@ -192,7 +191,7 @@ contract TeamVestingTest is Test {
 
     function testPerformUpkeepRevertsIfCliffNotPassed() public {
         vm.expectRevert(
-            ChainlinkTeamVesting.ChainlinkTeamVesting__CliffNotPassed.selector
+            TeamVestingWallet.TeamVestingWallet__CliffNotPassed.selector
         );
         vesting.performUpkeep("");
     }
@@ -204,9 +203,7 @@ contract TeamVestingTest is Test {
             vesting.performUpkeep(""); // Perform the upkeep to release tokens
         }
         vm.expectRevert(
-            ChainlinkTeamVesting
-                .ChainlinkTeamVesting__AllTokensReleased
-                .selector
+            TeamVestingWallet.TeamVestingWallet__AllTokensReleased.selector
         );
         vesting.performUpkeep("");
     }
@@ -214,9 +211,7 @@ contract TeamVestingTest is Test {
     function testPerformUpkeepRevertsIfReleasesToDoIsZero() public {
         vm.warp(startTimestamp + CLIFF + 30 days); // Warp to just after cliff
         vesting.performUpkeep(""); // Perform the upkeep to release tokens
-        vm.expectRevert(
-            ChainlinkTeamVesting.ChainlinkTeamVesting__TooEarly.selector
-        );
+        vm.expectRevert(TeamVestingWallet.TeamVestingWallet__TooEarly.selector);
 
         vesting.performUpkeep(""); // Try to perform upkeep again, should revert
         vm.warp(startTimestamp + CLIFF + 60 days);
