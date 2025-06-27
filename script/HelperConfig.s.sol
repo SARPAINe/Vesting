@@ -65,15 +65,15 @@ contract HelperConfig is Script, Constants {
                 startTimestamp: block.timestamp.toUint64(),
                 account: vm.envAddress("TOKEN_OWNER"),
                 // fork testing & deployment
-                durationSeconds: TWO_YEARS,
-                cliffSeconds: ONE_YEAR,
-                tokenAddress: tokenAddress,
-                interval: ONE_MONTH
-                // manual short testing
-                // durationSeconds: TWENTY_FOUR_MINUTES,
-                // cliffSeconds: FIVE_MINUTES,
+                // durationSeconds: TWO_YEARS,
+                // cliffSeconds: ONE_YEAR,
                 // tokenAddress: tokenAddress,
-                // interval: ONE_MINUTE
+                // interval: ONE_MONTH
+                // manual short testing
+                durationSeconds: TWENTY_FOUR_MINUTES,
+                cliffSeconds: FIVE_MINUTES,
+                tokenAddress: tokenAddress,
+                interval: ONE_MINUTE
                 // manual long testing
                 // durationSeconds: FOUR_HOURS,
                 // cliffSeconds: HALF_HOUR,

@@ -81,7 +81,8 @@ contract TeamVestingWallet is AutomationCompatibleInterface, VestingWallet {
     }
 
     /**
-     * @dev Getter for the amount of vested tokens at a given timestamp.
+     * @dev Getter for the amount of vested tokens at a given timestamp,
+     *      based on discrete interval-based vesting schedule.
      * @param timestamp The timestamp to check the vested amount for.
      * @param _totalAllocation The total allocation of the vesting wallet.
      */
@@ -90,18 +91,18 @@ contract TeamVestingWallet is AutomationCompatibleInterface, VestingWallet {
         uint64 timestamp
     ) internal view override returns (uint256) {
         uint64 _cliff = cliff();
-        uint64 _end = end();
-
         if (timestamp < _cliff) {
             return 0;
-        } else if (timestamp >= _end) {
-            return _totalAllocation;
-        } else {
-            // Vest linearly only between cliff and end
-            uint64 vestedTime = timestamp - _cliff;
-            uint64 vestingDuration = _end - _cliff;
-            return (_totalAllocation * vestedTime) / vestingDuration;
         }
+
+        uint64 elapsed = timestamp - _cliff;
+        uint64 periodsElapsed = elapsed / i_interval;
+
+        if (periodsElapsed >= TOTAL_RELEASES) {
+            return _totalAllocation;
+        }
+
+        return (_totalAllocation * periodsElapsed) / TOTAL_RELEASES;
     }
 
     // ───── Chainlink Keepers ─────
