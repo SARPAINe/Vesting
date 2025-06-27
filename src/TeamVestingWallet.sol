@@ -7,7 +7,7 @@ import {AutomationCompatibleInterface} from "@chainlink/contracts/automation/int
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 
 contract TeamVestingWallet is AutomationCompatibleInterface, VestingWallet {
-    using SafeCast for *;
+    using SafeCast for uint256;
     /**
      * Errors
      */
@@ -15,23 +15,19 @@ contract TeamVestingWallet is AutomationCompatibleInterface, VestingWallet {
     error TeamVestingWallet__AllTokensReleased();
     error TeamVestingWallet__TooEarly();
 
-    // Constants for the vesting schedule
-    // CLIFF_SECONDS must be less than DURATION_SECONDS
-    uint64 immutable i_cliff;
-    uint64 immutable i_interval;
+    // Constants and immutables for the vesting schedule
+    uint64 private immutable i_cliff;
+    uint64 private immutable i_interval;
     IERC20 private immutable i_token;
-    uint64 public s_lastReleaseTime;
-    uint64 public s_releasesDone;
-    /**
-     * Constants
-     */
-    uint64 public constant TOTAL_RELEASES = 24;
+    uint64 private s_lastReleaseTime;
+    uint64 private s_releasesDone;
+    uint64 private constant TOTAL_RELEASES = 24;
 
     constructor(
         address beneficiary,
         uint64 startTimestamp, // e.g. block.timestamp
-        uint64 _cliff, // e.g. 24 * 30 days
-        uint64 _interval, // e.g. 30 days
+        uint64 _cliff,
+        uint64 _interval,
         uint64 _duration,
         address _tokenAddress
     ) VestingWallet(beneficiary, startTimestamp, _duration, _tokenAddress) {
@@ -40,6 +36,11 @@ contract TeamVestingWallet is AutomationCompatibleInterface, VestingWallet {
         i_interval = _interval;
     }
 
+    /**
+     * @dev returns the token address of the vesting wallet.
+     * This is the address of the ERC20 token that is being vested.
+     * @return The address of the token being vested.
+     */
     function tokenAddress() public view returns (address) {
         return address(i_token);
     }
@@ -50,6 +51,15 @@ contract TeamVestingWallet is AutomationCompatibleInterface, VestingWallet {
      */
     function totalAllocation() public view returns (uint256) {
         return released() + i_token.balanceOf(address(this));
+    }
+
+    /**
+     * @dev Getter for the interval between releases.
+     * This is the time period after which tokens are released.
+     * @return The interval in seconds.
+     */
+    function interval() public view returns (uint64) {
+        return i_interval;
     }
 
     /**
@@ -93,6 +103,12 @@ contract TeamVestingWallet is AutomationCompatibleInterface, VestingWallet {
     /**
      * @notice Check whether it's time to release tokens
      * @dev Called off-chain by Chainlink nodes
+     * @return upkeepNeeded Whether the upkeep is needed
+     * @return performData Data to pass to performUpkeep, can be empty
+     * @dev The upkeep is needed if:
+     * - The cliff has passed (current timestamp >= cliff)
+     * - There are remaining releases (s_releasesDone < TOTAL_RELEASES)
+     * - The time for the next release has come (current timestamp >= lastReleaseTime + i_interval)
      */
     function checkUpkeep(
         bytes calldata
@@ -109,40 +125,44 @@ contract TeamVestingWallet is AutomationCompatibleInterface, VestingWallet {
      * @notice Performs token release
      * @dev Called on-chain by Chainlink node
      */
-    function performUpkeep(bytes calldata) external override {
-        if (block.timestamp < cliff()) {
+    function performUpkeep(bytes calldata) external {
+        uint64 currentTimestamp = block.timestamp.toUint64(); // Read timestamp once
+
+        uint64 cliffTime = cliff();
+        if (currentTimestamp < cliffTime) {
             revert TeamVestingWallet__CliffNotPassed();
         }
-        if (s_releasesDone >= TOTAL_RELEASES) {
+
+        uint64 releasesDone = s_releasesDone;
+        if (releasesDone >= TOTAL_RELEASES) {
             revert TeamVestingWallet__AllTokensReleased();
         }
 
         // Months since cliff
-        uint64 elapsedTime = block.timestamp.toUint64() - cliff();
+        uint64 elapsedTime = currentTimestamp - cliffTime;
         uint64 totalPeriodsPassed = elapsedTime / i_interval;
 
-        // Releases already done
-        uint64 pendingReleases = totalPeriodsPassed > s_releasesDone
-            ? totalPeriodsPassed - s_releasesDone
+        // Releases pending calculation
+        uint64 pendingReleases = totalPeriodsPassed > releasesDone
+            ? totalPeriodsPassed - releasesDone
             : 0;
 
         // Cap to remaining releases
-        uint64 remainingReleases = TOTAL_RELEASES - s_releasesDone;
+        uint64 remainingReleases = TOTAL_RELEASES - releasesDone;
         uint64 releasesToDo = pendingReleases > remainingReleases
             ? remainingReleases
             : pendingReleases;
 
-        if (releasesToDo == 1) {
+        if (releasesToDo == 0) {
             revert TeamVestingWallet__TooEarly();
         }
 
-        uint256 total = totalAllocation();
-        uint256 amountPerRelease = total / TOTAL_RELEASES;
-        uint256 totalToRelease = releasesToDo * amountPerRelease;
+        uint256 totalReleaseAmount = (releasesToDo * totalAllocation()) /
+            TOTAL_RELEASES;
 
-        s_releasesDone += releasesToDo;
-        s_lastReleaseTime = cliff() + (s_releasesDone * i_interval);
+        s_releasesDone = releasesDone + releasesToDo;
+        s_lastReleaseTime = cliffTime + (s_releasesDone * i_interval);
 
-        release(totalToRelease);
+        release(totalReleaseAmount);
     }
 }
