@@ -8,33 +8,37 @@ import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 
 contract TeamVestingWallet is AutomationCompatibleInterface, VestingWallet {
     using SafeCast for uint256;
-    /**
-     * Errors
-     */
+
+    // ───── Errors ─────
     error TeamVestingWallet__CliffNotPassed();
     error TeamVestingWallet__AllTokensReleased();
-    error TeamVestingWallet__TooEarly();
+    error TeamVestingWallet__TooEarlyForNextRelease();
 
-    // Constants and immutables for the vesting schedule
+    // ───── Immutable Config ─────
     uint64 private immutable i_cliff;
     uint64 private immutable i_interval;
     IERC20 private immutable i_token;
+
+    // ───── Mutable State ─────
     uint64 private s_lastReleaseTime;
     uint64 private s_releasesDone;
+
     uint64 private constant TOTAL_RELEASES = 24;
 
     constructor(
         address beneficiary,
-        uint64 startTimestamp, // e.g. block.timestamp
-        uint64 _cliff,
-        uint64 _interval,
-        uint64 _duration,
-        address _tokenAddress
-    ) VestingWallet(beneficiary, startTimestamp, _duration, _tokenAddress) {
-        i_cliff = start() + _cliff;
-        i_token = IERC20(_tokenAddress);
-        i_interval = _interval;
+        uint64 startTimestamp,
+        uint64 cliffDuration,
+        uint64 interval,
+        uint64 duration,
+        address token
+    ) VestingWallet(beneficiary, startTimestamp, duration, token) {
+        i_cliff = startTimestamp + cliffDuration;
+        i_interval = interval;
+        i_token = IERC20(token);
     }
+
+    // ───── Public Views ─────
 
     /**
      * @dev returns the token address of the vesting wallet.
@@ -58,7 +62,7 @@ contract TeamVestingWallet is AutomationCompatibleInterface, VestingWallet {
      * This is the time period after which tokens are released.
      * @return The interval in seconds.
      */
-    function interval() public view returns (uint64) {
+    function getInterval() public view returns (uint64) {
         return i_interval;
     }
 
@@ -66,7 +70,7 @@ contract TeamVestingWallet is AutomationCompatibleInterface, VestingWallet {
      * @dev Getter for the end timestamp.
      */
     function end() public view override returns (uint64) {
-        return cliff() + duration();
+        return cliff() + getDuration();
     }
 
     /**
@@ -99,6 +103,8 @@ contract TeamVestingWallet is AutomationCompatibleInterface, VestingWallet {
             return (_totalAllocation * vestedTime) / vestingDuration;
         }
     }
+
+    // ───── Chainlink Keepers ─────
 
     /**
      * @notice Check whether it's time to release tokens
@@ -154,7 +160,7 @@ contract TeamVestingWallet is AutomationCompatibleInterface, VestingWallet {
             : pendingReleases;
 
         if (releasesToDo == 0) {
-            revert TeamVestingWallet__TooEarly();
+            revert TeamVestingWallet__TooEarlyForNextRelease();
         }
 
         uint256 totalReleaseAmount = (releasesToDo * totalAllocation()) /

@@ -14,10 +14,13 @@ import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 abstract contract VestingWallet is Context, Ownable {
     event ERC20Released(address indexed token, uint256 amount);
 
-    uint256 private _erc20Released;
+    // ───── Immutable Configuration ─────
     uint64 private immutable i_start;
     uint64 private immutable i_duration;
     address private immutable i_tokenAddress;
+
+    // ───── Mutable State ─────
+    uint256 private _erc20Released;
 
     /**
      * @dev Sets the beneficiary (owner), the start timestamp and the vesting duration (in seconds) of the vesting
@@ -27,11 +30,11 @@ abstract contract VestingWallet is Context, Ownable {
         address beneficiary,
         uint64 startTimestamp,
         uint64 durationSeconds,
-        address _tokenAddress
+        address tokenAddress
     ) Ownable(beneficiary) {
         i_start = startTimestamp;
         i_duration = durationSeconds;
-        i_tokenAddress = _tokenAddress;
+        i_tokenAddress = tokenAddress;
     }
 
     /**
@@ -44,7 +47,7 @@ abstract contract VestingWallet is Context, Ownable {
     /**
      * @dev Getter for the vesting duration.
      */
-    function duration() public view virtual returns (uint64) {
+    function getDuration() public view virtual returns (uint64) {
         return i_duration;
     }
 
@@ -84,11 +87,10 @@ abstract contract VestingWallet is Context, Ownable {
     function vestedAmount(
         uint64 timestamp
     ) public view virtual returns (uint256) {
-        return
-            _vestingSchedule(
-                IERC20(i_tokenAddress).balanceOf(address(this)) + released(),
-                timestamp
-            );
+        uint256 totalAllocation = IERC20(i_tokenAddress).balanceOf(
+            address(this)
+        ) + released();
+        return _vestingSchedule(totalAllocation, timestamp);
     }
 
     /**

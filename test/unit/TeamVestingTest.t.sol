@@ -42,7 +42,7 @@ contract TeamVestingTest is Test {
     }
 
     function testDurationIsSetCorrectly() public view {
-        assertEq(vesting.duration(), DURATION);
+        assertEq(vesting.getDuration(), DURATION);
     }
 
     function testCliffIsSetCorrectly() public view {
@@ -52,11 +52,15 @@ contract TeamVestingTest is Test {
     }
 
     function testEndIsSetCorrectly() public view {
-        assertEq(vesting.end(), vesting.cliff() + vesting.duration());
+        assertEq(vesting.end(), vesting.cliff() + vesting.getDuration());
     }
 
     function testTokenAddressIsSetCorrectly() public view {
         assertEq(vesting.tokenAddress(), config.tokenAddress);
+    }
+
+    function testGetIntervalIsSetCorrectly() public view {
+        assertEq(vesting.getInterval(), 30 days);
     }
 
     function testCannotVestBeforeCliff() public view {
@@ -211,7 +215,9 @@ contract TeamVestingTest is Test {
     function testPerformUpkeepRevertsIfReleasesToDoIsZero() public {
         vm.warp(startTimestamp + CLIFF + 30 days); // Warp to just after cliff
         vesting.performUpkeep(""); // Perform the upkeep to release tokens
-        vm.expectRevert(TeamVestingWallet.TeamVestingWallet__TooEarly.selector);
+        vm.expectRevert(
+            TeamVestingWallet.TeamVestingWallet__TooEarlyForNextRelease.selector
+        );
 
         vesting.performUpkeep(""); // Try to perform upkeep again, should revert
         vm.warp(startTimestamp + CLIFF + 60 days);
