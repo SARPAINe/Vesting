@@ -21,7 +21,8 @@ contract DeployTeamVesting is Script, HelperConfig {
     {
         HelperConfig helperConfig = new HelperConfig();
         HelperConfig.NetworkConfig memory config = helperConfig.getConfig();
-        vm.startBroadcast(config.account);
+        // startBroadcast should be empty if signer should be set via --account
+        vm.startBroadcast();
         TeamVestingWallet teamVestingWallet = new TeamVestingWallet(
             config.beneficiary,
             config.startTimestamp,
