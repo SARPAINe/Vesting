@@ -1,5 +1,5 @@
 include .env
-.PHONY: deployBJITCoinInSepolia deployVestingInSepolia testSepolia testLocal testCoverageSepolia testCoverageLocal slither
+.PHONY: deployBJITCoinInSepolia deployVestingInSepolia testSepolia testLocal testMainnet testCoverageSepolia testCoverageLocal slither
 deployBJITCoinInSepolia:
 	@echo "Deploying BJITCoin contract..."
 	@forge script script/DeployBJITCoin.s.sol --optimizer-runs 200 --broadcast --verify --rpc-url $(SEPOLIA_RPC_URL) --account metamask1
@@ -15,6 +15,10 @@ testSepolia:
 testLocal:
 	@echo "Running tests in local fork..."
 	@forge test
+
+testMainnet:
+	@echo "Running tests in Mainnet fork..."
+	@forge test --fork-url $(MAINNET_RPC_URL)
 
 testCoverageSepolia:
 	@echo "Running coverage tests in Sepolia..."
