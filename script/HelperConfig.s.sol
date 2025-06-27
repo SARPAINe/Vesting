@@ -30,6 +30,7 @@ contract HelperConfig is Script, Constants {
         uint64 cliffSeconds;
         address tokenAddress;
         uint64 interval;
+        address account;
     }
 
     NetworkConfig public localNetworkConfig;
@@ -48,7 +49,8 @@ contract HelperConfig is Script, Constants {
                 durationSeconds: TWO_YEARS,
                 cliffSeconds: ONE_YEAR,
                 tokenAddress: address(token),
-                interval: ONE_MONTH
+                interval: ONE_MONTH,
+                account: vm.envAddress("TOKEN_OWNER")
             });
     }
 
@@ -61,6 +63,7 @@ contract HelperConfig is Script, Constants {
             NetworkConfig({
                 beneficiary: vm.envAddress("BENEFICIARY"),
                 startTimestamp: block.timestamp.toUint64(),
+                account: vm.envAddress("TOKEN_OWNER"),
                 // fork testing & deployment
                 durationSeconds: TWO_YEARS,
                 cliffSeconds: ONE_YEAR,
@@ -79,11 +82,27 @@ contract HelperConfig is Script, Constants {
             });
     }
 
+    function getMainnetConfig() public view returns (NetworkConfig memory) {
+        address tokenAddress = vm.envAddress("MAINNET_TOKEN_ADDRESS");
+        return
+            NetworkConfig({
+                beneficiary: vm.envAddress("MAINNET_MULTISIG_BENEFICIARY"),
+                startTimestamp: block.timestamp.toUint64(),
+                durationSeconds: TWO_YEARS,
+                cliffSeconds: ONE_YEAR,
+                tokenAddress: tokenAddress,
+                interval: ONE_MONTH,
+                account: vm.envAddress("MAINNET_OWNER")
+            });
+    }
+
     function getConfig() public returns (NetworkConfig memory) {
         if (block.chainid == 11155111) {
             return getSepoliaConfig();
         } else if (block.chainid == 31337) {
             return getOrCreateAnvilConfig();
+        } else if (block.chainid == 1) {
+            return getMainnetConfig();
         } else {
             revert HelperConfig__InvalidNetwork(block.chainid);
         }
