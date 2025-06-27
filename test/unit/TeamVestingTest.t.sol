@@ -29,7 +29,7 @@ contract TeamVestingTest is Test {
         startTimestamp = config.startTimestamp; // Start in the future
         // Fund the vesting contract
         token = IERC20(config.tokenAddress);
-        vm.prank(vm.envAddress("TOKEN_OWNER"));
+        vm.prank(config.account);
         token.transfer(address(vesting), ALLOCATION);
     }
 
@@ -72,7 +72,12 @@ contract TeamVestingTest is Test {
         public
         view
     {
-        uint256 ownerBalance = token.balanceOf(vm.envAddress("TOKEN_OWNER"));
+        uint256 ownerBalance;
+        if (block.chainid == 1) {
+            ownerBalance = token.balanceOf(vm.envAddress("MAINNET_OWNER"));
+        } else {
+            ownerBalance = token.balanceOf(vm.envAddress("TOKEN_OWNER"));
+        }
         uint256 vestingBalance = token.balanceOf(address(vesting));
         console.log("vestingBalance:", vestingBalance);
         console.log("ownerBalance:", ownerBalance);
@@ -81,7 +86,12 @@ contract TeamVestingTest is Test {
     }
 
     function testTotalAllocation() public view {
-        uint256 ownerBalance = token.balanceOf(vm.envAddress("TOKEN_OWNER"));
+        uint256 ownerBalance;
+        if (block.chainid == 1) {
+            ownerBalance = token.balanceOf(vm.envAddress("MAINNET_OWNER"));
+        } else {
+            ownerBalance = token.balanceOf(vm.envAddress("TOKEN_OWNER"));
+        }
         uint256 vestingBalance = token.balanceOf(address(vesting));
         assertEq(ownerBalance, TOTAL_SUPPLY - ALLOCATION);
         assertEq(vestingBalance, ALLOCATION);
